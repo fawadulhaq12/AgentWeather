@@ -1,0 +1,21 @@
+# Starter dependency list; resolve and pin compatible versions after testing.
+pandas
+numpy
+requests
+python-dotenv
+scikit-learn
+statsmodels
+tensorflow
+matplotlib
+seaborn
+plotly
+jupyter
+hopsworks
+langgraph
+groq
+streamlit
+shap
+scipy
+joblib
+pytest
+pyyaml

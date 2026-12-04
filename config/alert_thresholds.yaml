@@ -1,0 +1,24 @@
+# Starter screening thresholds; validate before production use.
+# AQI assumes US AQI scale; other thresholds are project-defined unless documented.
+aqi:
+  sensitive_groups: 101
+  unhealthy: 151
+  very_unhealthy: 201
+  hazardous: 301
+temperature:
+  heat_warning: 35
+  extreme_heat: 40
+  cold_warning: 5
+precipitation:
+  heavy_rain_mm_per_hour: 10
+  high_probability_percent: 80
+humidity:
+  high_percent: 90
+  low_percent: 20
+uv_index:
+  high: 6
+  very_high: 8
+  extreme: 11
+wind:
+  strong_kmh: 40
+  severe_kmh: 60
