@@ -19,3 +19,4 @@ scipy
 joblib
 pytest
 pyyaml
+tzdata; platform_system == "Windows"
