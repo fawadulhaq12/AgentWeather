@@ -1,8 +1,19 @@
 # AgentWeather
 
-10Pearls internship project — 24-hour weather and air-quality forecasting for Islamabad, Pakistan.
+AgentWeather is a 10Pearls internship project that produces 24 hourly weather and air-quality forecasts for Islamabad, Pakistan. It combines point-in-time data engineering, reproducible machine learning experiments, and a Streamlit dashboard for forecasts, advisories, and model monitoring.
 
-**Status:** The local pipeline has passed independent verification. Hosted acceptance and public deployment remain open. Model scores measure agreement with ERA5 and CAMS modeled references. See the [final project audit](reports/final_project_audit.md).
+## How it works
+
+1. **Ingest and align.** Weather and air-quality feeds are normalized to UTC with provider and receipt-time metadata. The dashboard displays times in Asia/Karachi.
+2. **Train and evaluate.** SARIMAX, Random Forest, and LSTM are compared on chronological holdouts with 24-hour boundary purges and baseline forecasts. Promotion uses comparable validation results. The active configuration uses calendar features. Numerical IFS models run separately as experimental challengers.
+3. **Forecast and monitor.** A four-node LangGraph workflow generates forecasts, evaluates deterministic alert rules, produces grounded reports with a fallback, and monitors drift. The Forecast Ledger records issues, verification status, and agent activity.
+4. **Explore and explain.** The seven-tab dashboard presents forecasts, data analysis, model comparisons, TreeSHAP explanations, advisories, and operational logs. Its visual standards are in the [design system](DESIGN_SYSTEM.md).
+
+## Verification and limitations
+
+The local pipeline produced **216 forecast values across nine series and 24 horizons**. The [published Linux CI run](https://github.com/fawadulhaq12/AgentWeather/actions/runs/47511584190) passed **112 tests** on commit `3fedba2`. Hopsworks write and read acceptance, authenticated providers, hosted forecast and training workflows, and a public dashboard URL remain pending.
+
+Reported model scores measure agreement with ERA5 and CAMS modeled references. Independent station validation and mature prospective shadow outcomes remain open. Advisories screen forecast values against project thresholds. See the [project report](reports/project_report.md) and [implementation audit](reports/final_project_audit.md).
 
 ## Local setup (Windows PowerShell)
 
@@ -54,7 +65,7 @@ See the [provider terms and schema notes](reports/data_sources.md) before storin
 
 The first command resumes missing source-days and prepares Parquet outputs. The second processes existing captures offline. Start and end are inclusive UTC dates. Location is configurable with `--city`, `--city-id`, `--latitude` and `--longitude` or the environment template. ERA5 uses a configurable publication delay.
 
-For the audited Islamabad window, raw data are under `data/raw/24e3581f31b1950b/` and processed data under `data/processed/24e3581f31b1950b/2024-12-01_2026-11-28/`. Run notebooks [01_data_exploration](notebooks/01_data_exploration.ipynb) and [02_eda](notebooks/02_eda.ipynb) to recreate the figures and dashboard summaries under `artifacts/eda/`. Set `EDA_START` and `EDA_END` to reuse the notebooks for a different prepared window.
+Raw data are stored under `data/raw/<location-id>/` and processed data under `data/processed/<location-id>/<start>_<end>/`. Run notebooks [01_data_exploration](notebooks/01_data_exploration.ipynb) and [02_eda](notebooks/02_eda.ipynb) to recreate the figures and dashboard summaries under `artifacts/eda/`. Set `EDA_START` and `EDA_END` to reuse the notebooks for a different prepared window.
 
 See [historical coverage](reports/historical_coverage.md) for the observed API availability and [the project report](reports/project_report.md) for preprocessing, target definitions and limitations.
 
@@ -79,7 +90,9 @@ Both historical replay and live inference use the same versioned Parquet contrac
 
 The backfill reuses IFS cache files and leaves the ERA5/CAMS archive untouched. If Open-Meteo returns an empty run, the command records the date and returns a nonzero status while retaining usable captures. The preparation command builds a labeled, offline IFS weather cohort and an independent calendar-only reference cohort. It stores Parquet tables and `readiness.json` under `training_v1/` inside the prepared history folder. `--smoke` runs only a frozen weekly baseline and a fixed Ridge check for temperature. These scores describe modeled-reference accuracy.
 
-The local Windows task `AgentWeatherHourlySnapshots` runs at minute 50 of each hour with the current user signed in and the machine available. Its snapshots and per-source JSONL log are under `data/raw/<location-id>/forecast_snapshots/`. The [registration script](pipelines/register_hourly_snapshots.ps1) is available for another Windows installation. The planner's weather benchmark uses explicit IFS cycles. The existing best-match feed stays a separate product. If an IFS run is late, the collector records the failure instead of substituting a different run. See the [predictor coverage report](reports/predictor_coverage.md) for the versioned cohort, release assumption and pending ADS authorization.
+The local Windows task `AgentWeatherHourlySnapshots` runs at minute 50 of each hour with the current user signed in and the machine available. Its snapshots and per-source JSONL log are under `data/raw/<location-id>/forecast_snapshots/`. Captures use actual UTC receipt hours. After a missed collection, the next successful primary-feed capture logs the missing interval and keeps the original gap. The [registration script](pipelines/register_hourly_snapshots.ps1) is available for another Windows installation. The weather benchmark uses explicit IFS cycles. The existing best-match feed stays a separate product. If an IFS run is late, the collector records the failure instead of substituting a different run. See the [predictor coverage report](reports/predictor_coverage.md) for the versioned cohort, release assumption and pending ADS authorization.
+
+Run `python -m pipelines.prospective_status` to audit hourly receipts, gaps, failure logs, reference pairs and shadow leads. The default ledger is `artifacts/ledger/`. Use `--ledger <ledger-directory>` to inspect a separate ledger. The command scores forecast leads against cached, eligible ERA5 records by exact UTC valid hour. Add `--refresh-shadow` to fetch at most three eligible reference days per run. Evaluation results are saved under `artifacts/` and reviewed separately from model promotion.
 
 ## Run the local forecast and dashboard
 
@@ -100,21 +113,30 @@ Open the local dashboard at `http://127.0.0.1:8501`. You can skip training and c
 
 The active reference benchmark uses known-ahead calendar features. The richer weather and AQI features need compatible serving vintages and prospective validation before promotion. All nine public series have forecasts at leads 1–24, including rain probability and circular wind direction.
 
-## Live dashboard
+## Numerical weather experiments
 
-Dashboard work follows the [AgentWeather design system](DESIGN_SYSTEM.md). Run Streamlit from the project root to load the native theme in `.streamlit/config.toml`.
+Start Streamlit from the project root to load the theme in `.streamlit/config.toml`.
 
 The numerical IFS challenger and rain models are evaluated separately from the serving registry. With the prepared backfill and audited calendar artifact available, run:
 
 ```powershell
 .\venv\Scripts\python.exe -m pipelines.weather_benchmark
 .\venv\Scripts\python.exe -m pipelines.shadow_forecast
+.\venv\Scripts\python.exe -m pipelines.rain_challenger
 ```
 
 Use `--reuse` to score the saved numerical models without refitting. The local collector also saves shadow issues when the completed benchmark manifest is available and the captured IFS run satisfies the issuance cutoff. The Analytics tab shows the frozen test results and rain precision–recall curves. Advisory windows group adjacent forecast hours. See the [measured results](reports/project_report.md#final-improvement-experiment).
 
 Public deployment awaits authorization and Hopsworks acceptance. See the [deployment runbook](reports/deployment.md) and [service costs](reports/service_costs.md).
 
-## Project report
+The rain challenger fits on an earlier IFS period, calibrates on a separate period, and selects its threshold on validation. Scores and models are written to `artifacts/rain_challenger/`. It uses modeled rainfall references. See the [experimental results](reports/project_report.md#rain-classification-and-operational-monitoring).
 
-See the [project report](reports/project_report.md), [assignment verification matrix](reports/assignment_traceability.md) and [interview preparation](reports/interview_preparation.md).
+On the public repository, `AGENTWEATHER_FREE_RUNNERS_CONFIRMED=true` enables the standard Ubuntu test job without API credentials. Cloud forecasting, training and drift dispatch require a separate readiness flag and Hopsworks configuration.
+
+## Project documentation
+
+- [Project report](reports/project_report.md), [architecture and engineering trade-offs](reports/interview_preparation.md), and [assignment verification matrix](reports/assignment_traceability.md)
+- [Provider terms and data contracts](reports/data_sources.md), [historical coverage](reports/historical_coverage.md), and [predictor availability](reports/predictor_coverage.md)
+- [Deployment runbook](reports/deployment.md) and [service costs](reports/service_costs.md)
+
+AI-assisted development was used for portions of the implementation, documentation, and verification. The linked reports distinguish measured results, simulated tests, and integrations pending live acceptance.

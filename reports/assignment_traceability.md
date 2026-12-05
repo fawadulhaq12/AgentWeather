@@ -2,7 +2,7 @@
 
 | Requirement | Implementation | Test coverage and measured verification | Remaining evidence |
 |---|---|---|---|
-| Hourly ingestion, source fusion, missingness, lag, rolling and change features | `pipelines/feature_pipeline.py`, `src/features/` | Implemented locally. Actual Open-Meteo collection and feature tests from earlier phases. | Keyed OpenWeather/AQICN access and approved station use. |
+| Hourly ingestion, source fusion, missingness, lag, rolling and change features | `pipelines/feature_pipeline.py`, `src/features/` | Verified Open-Meteo collection and local feature tests. | Keyed OpenWeather/AQICN access and approved station use. |
 | Historical backfill, exact leads 1–24 and causal data | `pipelines/backfill_pipeline.py`, `pipelines/prepare_training.py`, `src/features/targets.py` | Implemented and verified locally. 34,944 archived provider rows and purged reference cohorts. | Independent station data and prospective validation. |
 | Hopsworks raw/feature tables and Feature Views | `src/storage/feature_store.py`, `pipelines/cloud_pipeline.py` | Implemented with local and mocked adapter tests. | Authorize project, seed accepted data, verify live reads/writes and limits. |
 | Seasonal baseline, SARIMAX, Random Forest and LSTM | `pipelines/training_pipeline.py`, `src/models/` | Implemented locally and four families scored on identical held-out origins. The training-grid test rejects duplicate leads and overlap. See the executed model notebook and project report. | Independent validation, as-issued weather and air feature coverage and a true daily lag baseline. |
@@ -12,5 +12,5 @@
 | Six alert categories, audiences, rule precedence and report fallback | `src/agents/alert_agent.py`, `src/agents/report_agent.py` | Implemented and tested locally. Rules screen model outputs; Groq is restricted to choosing report emphasis. | Live Groq auth and observation-based alert validation. |
 | Persistent forecasts, agent state, logs, drift and retraining | `src/storage/`, `src/agents/drift_agent.py` | Local persistence tested. Drift handles insufficient data. | Matured operational samples and authorized retraining dispatch. |
 | SHAP and dashboards | `src/models/explainability.py`, `dashboard/app.py` | Implemented locally and verified, 4,320 TreeSHAP rows and seven Streamlit tabs rendered. | Public URL, hosted read access and health check. |
-| Hourly, daily, event-triggered retraining and CI | `.github/workflows/` | Workflow definitions prepared behind zero-cost and cloud readiness gates. | Confirm account billing limits, commit/push authorization and real runs. |
-| README, project report and final repository URL | `README.md`, `reports/project_report.md`, `DEVELOPMENT_STATUS.md` | Documentation maintained locally. | Public dashboard link, final Git authorization, verify actual repository submission. |
+| Hourly, daily, event-triggered retraining and CI | `.github/workflows/` | Standard Linux CI passed on the published revision. Cloud workflows have readiness gates. | Verify hosted hourly, daily and drift-triggered runs after service acceptance. |
+| README, project report and final repository URL | `README.md`, `reports/project_report.md`, `PROJECT_REQUIREMENTS.md` | Reproduction instructions, results and limitations documented. | Verified public dashboard link and final repository submission. |

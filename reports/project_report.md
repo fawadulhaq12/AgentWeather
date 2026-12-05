@@ -1,5 +1,23 @@
 # AgentWeather project report
 
+## Rain classification and operational monitoring
+
+The experimental rain additions use the same 1,348 fitting origins, 335 calibration origins, 381 decision origins, and 694 locked test origins as the IFS benchmark. One method calibrates the provider's continuous liquid rain amount. The second fits histogram gradient boosting on the IFS design and rain amounts for neighboring leads of the same already available run. The calibration fold fits probability mappings. Thresholds maximize decision-fold F1 under a 10% false-positive budget. Decision F1 selected the first method at 0.4031 versus 0.2790. Test data did not set the winner or thresholds.
+
+| Modeled-reference test challenger | Wet hits / 936 | Precision | Recall | F1 | Brier | Average precision | False-positive rate |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Calendar SARIMAX at 0.5 | 0 | 0.0% | 0.0% | 0.0000 | 0.05460 | 0.05596 | 0.000% |
+| Earlier calibrated IFS LSTM | 25 | 100.0% | 2.67% | 0.0520 | 0.04960 | 0.25303 | 0.000% |
+| Raw IFS wet flag | 561 | 76.3% | 59.94% | 0.6715 | 0.03296 | 0.47998 | 1.107% |
+| Calibrated IFS rain amount, threshold 0.57222 | 393 | 88.9% | 41.99% | 0.5704 | 0.03674 | 0.56217 | 0.312% |
+| IFS boosted, threshold 0.58043 | 548 | 35.9% | 58.55% | 0.4448 | 0.10646 | 0.47401 | 6.234% |
+
+The calibrated amount produces a smaller, more precise wet-event set than raw IFS. Raw IFS had higher holdout F1 and lower Brier error, while its validation false-positive rate exceeded the prespecified budget. Both new candidates stay experimental. Wet-hour false positives in this table are classification errors. Operational hazard alerts follow the separately configured screening rules. A validated prospective comparison on mature references is still required for model or alert-policy changes.
+
+The existing local collector produced complete keyless weather and CAMS snapshots and an IFS shadow issue. The reference ledger now stores when a reference match was recorded. Drift replay ignores later and undated legacy matches. Synthetic late-match and request-lifecycle regressions demonstrate the control. The new shadow outcomes have yet to mature.
+
+The 16:00 PKT local issue returned 216 finite forecasts, two advisory windows and four agent decisions. AppTest rendered all seven tabs. The model and data drift events had insufficient samples. The complete local suite passed 117 tests in 30.31 s.
+
 ## Final improvement experiment
 
 The calendar registry remains active. The numerical challenger uses the same 28-field IFS schema for archived and live shadow issues. Archived forecasts use the 00 UTC run, an 18-hour reconstruction delay, and exact target hours. When serving a shadow issue, the capture and finished prediction both precede its origin. The upstream API does not provide a per-run publication receipt or cycle ID. Current provider documentation and ECMWF's operational schedule support the 50r1 assumption. [Open-Meteo Single Runs](https://open-meteo.com/en/docs/single-runs-api) · [ECMWF operational cycles](https://confluence.ecmwf.int/plugins/viewsource/viewpagesrc.action?pageId=47286651)
@@ -126,7 +144,7 @@ The local forecast graph ran twice for December 5 at 08:00 UTC. The Forecast Led
 
 The Report Agent builds all facts from the ledger. It accepts a whitelisted Groq choice of emphasis and retains a deterministic report on unconfigured, failed or invalid responses. The observed run used the unconfigured fallback. Live Groq authentication, latency and failure rate have no current measurements. The Drift Agent compares same-product calendar cohorts by hour and season, and compares matured errors against validation errors for the same model, metric and lead. The observed run lacked matured error samples. Per-source failures, agent decisions, LLM status and retraining events have separate persistence.
 
-Streamlit rendered all seven tabs against saved artifacts using AppTest. The final Python 3.11.9 suite reported 91 passed in 26.78 seconds. The action definitions implement test, hourly forecast, daily train and drift-requested train paths behind explicit cloud and free-runner gates. See the [local commands](../README.md), [deployment runbook](deployment.md) and [verification matrix](assignment_traceability.md). Hosted automation, Hopsworks writes and registry reload, and the public dashboard URL remain pending.
+Streamlit rendered all seven tabs against saved artifacts using AppTest. The initial Python 3.11.9 suite reported 91 passed in 26.78 seconds. The later published Linux CI run passed 112 tests. Hourly forecasting, daily training and drift-requested training use a separate cloud-readiness gate. Hosted processing, Hopsworks write and reload acceptance, and a public dashboard URL remain pending. See the [local commands](../README.md), [deployment runbook](deployment.md) and [verification matrix](assignment_traceability.md).
 
 ## Remaining work
 

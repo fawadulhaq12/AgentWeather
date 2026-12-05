@@ -1,6 +1,9 @@
 .env
 .env.*
 !.env.example
+/MASTER_PROMPT.md
+/AGENTS.md
+/DEVELOPMENT_STATUS.md
 venv/
 .venv/
 __pycache__/

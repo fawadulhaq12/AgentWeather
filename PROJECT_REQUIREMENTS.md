@@ -45,7 +45,7 @@ Submit only the GitHub repository URL. The repository must contain complete work
 
 ## Requirement-to-implementation traceability
 
-See the [independent final audit](reports/final_project_audit.md) for the requirement-by-requirement results and the [development checkpoint](DEVELOPMENT_STATUS.md) for the remaining external acceptance gates.
+See the [implementation audit](reports/final_project_audit.md) for requirement-by-requirement results and the [deployment runbook](reports/deployment.md) for the remaining external acceptance checks.
 
 A checked item indicates implementation and verification for the stated scope.
 
@@ -67,6 +67,7 @@ A checked item indicates implementation and verification for the stated scope.
 | [x] | Local four-node graph, 24-hour forecast, deterministic alerts and report fallbacks | `src/agents/`, Forecast Ledger, inference pipeline and replay tests |
 | [ ] | Hosted model registry, API-authenticated Groq and team drift notification | Hopsworks model write/download acceptance, live Groq, hosted workflow dispatch |
 | [ ] | Complete logs, drift metrics and retraining actions in Hopsworks | `src/monitoring/`, Forecast Ledger integration |
-| [ ] | Hourly runs, daily and drift-requested training, automated CI | `.github/workflows/`, GitHub Actions logs |
+| [x] | Automated CI tests on GitHub Actions | `.github/workflows/tests.yml`. [Hosted Linux run passing all 112 published tests](https://github.com/fawadulhaq12/AgentWeather/actions/runs/47511584190) |
+| [ ] | Hosted hourly runs and daily and drift-requested training | `.github/workflows/`. Cloud readiness, credentials and hosted run evidence pending |
 | [ ] | Public dashboard containing all requested views | `dashboard/`, deployed URL and smoke checks |
 | [ ] | Complete report, README and repository URL submission | `reports/project_report.md`, README and GitHub repository |
