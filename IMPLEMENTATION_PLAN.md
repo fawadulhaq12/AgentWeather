@@ -1,11 +1,21 @@
 # AgentWeather implementation plan
 
+## Service activation and cost
+
+- [x] Record official offers, quotas, payment requirements and project activation status for all seven providers in [the service cost report](reports/service_costs.md). Use only verified ongoing free options within PKR 0.
+- [ ] Phase 2: Verify OpenWeather Standard Free and AQICN after account authorization. Reuse the live-verified keyless Open-Meteo endpoints and permitted local history. Keep AQICN records transient.
+- [ ] Phase 5: Verify the actual Hopsworks Free account offer and capacity before creating a project or writing data. Continue storage integration and mocked checks locally while authorization or plan confirmation is pending.
+- [ ] Phase 6: Activate live Groq requests only after confirming the organization is on Free. Develop and test deterministic fallback and mocked responses in parallel.
+- [ ] Phase 7: Confirm GitHub visibility, billing limits and standard runner eligibility before enabling CI and cron. Deploy Streamlit on Community Cloud when the slim dashboard is ready. Do not change repository visibility to secure a free quota without user authorization.
+- [ ] Phase 7 submission rehearsal: Recheck every deferred service. If a mandatory provider is trial-only at that point, obtain explicit approval before activation and schedule live acceptance while any approved window covers submission. Confirm that both Hopsworks Feature Store and Model Registry are live even if local adapters were used during development.
+
 ## Phase 1 — Repository and environment cleanup
 
 - [x] Audit repository and provision the Windows Python 3.11 environment. Install dependencies and verify with `pip check`.
 - [x] Record the assignment and maintain its traceability checklist in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 - [x] Exclude local environments, artifacts, credentials, caches and datasets. Stage removal of the legacy environment from tracking while retaining local files.
-- [ ] Reproduce the environment in Linux CI and pin the verified dependency set.
+- [x] Pin the dependency set verified with Windows Python 3.11.9.
+- [ ] Reproduce the environment on the authorized Linux CI runner.
 
 ## Phase 2 — Data ingestion
 
@@ -15,29 +25,55 @@
 - [x] Reuse the normalization schema for chunked historical ingestion. Preserve gaps, AQI scales and station/model distinctions.
 - [x] Add credential-presence and read-only diagnostics plus mocked ingestion and configuration tests.
 - [x] Verify keyless Open-Meteo integration for Islamabad. Both forecast endpoints returned 24 future hours, and a one-day historical probe returned 24 ERA5 and 24 CAMS rows.
-- [ ] Verify keyed live integrations, audit data coverage and quality over the full backfill window, and confirm licensed station data availability before choosing operational labels.
+- [x] Add a combined live diagnostics command, Hopsworks SDK connection and Groq catalogue, minimal completion and deterministic fallback support.
+- [ ] Verify keyed live integrations and confirm licensed station data availability before choosing operational labels.
+- [ ] Verify Hopsworks project authentication and metadata read access, then independently verify Feature Store and Model Registry write permissions when resources are needed.
 
-## Phase 3 — Fusion, features, backfill and Hopsworks
+## Phase 3 — Historical backfill and preprocessing
 
-- [ ] Test UTC alignment, source precedence, pressure and precipitation semantics and causal missing-data handling before fusion.
-- [ ] Implement shared live/backfill features (time, lags, rolling and rate of change). Construct labels for exact hours 1–24 and reserve the latest 24 without complete labels for inference.
-- [ ] Record source availability and coverage. Prevent point-in-time leakage and keep reanalysis and archived forecasts identifiable.
+- [x] Audit live boundaries and collect 728 days of ERA5 and CAMS for Islamabad. Verify local idempotency and interrupted backfill recovery.
+- [x] Align UTC hours, validate physical ranges, retain source and availability, and apply bounded causal imputation.
+- [x] Build exact hour 1–24 modeled-reference targets and reserve the final 24 origins for inference. Verify the original as-of replay excludes unavailable captures.
+- [x] Recheck the existing 728-day archive, keyless forecast and live historical sample. Reuse all 1,456 cached source-days with zero incomplete source-days.
+- [ ] Obtain point-in-time serving vintages and independent station evidence before production feature replay and observation-based evaluation.
+
+## Phase 4 — Exploratory data analysis
+
+- [x] Execute exploration and EDA notebooks against the measured historical reference.
+- [x] Export dashboard aggregates, analysis figures and a coverage report.
+- [x] Add Seaborn diagnostics and a standalone interactive Plotly monthly AQI view.
+
+## Phase 5 — Feature storage, evaluation and registry
+
+- [x] Implement shared calendar, lag, rolling, rate-of-change and quality features on point-in-time inputs. Exercise an actual keyless prospective capture and the same schema on historical replay.
+- [x] Implement and exercise local feature batch storage and a storage interface for the Hopsworks phase.
+- [ ] Expand prospective and as-issued coverage for numeric operational features. The calendar-only contract and IFS offline cohort provide separate verified training paths.
+- [x] Probe Previous Runs, Single Runs and ADS access. Implement and verify the offline IFS 50r1 weather and calendar-only training interfaces with explicit availability evidence and chronological boundary purges.
+- [x] Start hourly local prospective collection for weather, CAMS and the fixed IFS run policy. Keep data and logs in durable ignored local directories.
+- [x] Run a matched IFS benchmark with exact previous-day baselines, separate pre-test calibration and validation, and weighted rain models. Verify a live shadow issue.
+- [ ] Gather mature verification outcomes for the shadow issues before numerical promotion. Improve precipitation recall and evaluate independent verification data.
+- [ ] Validate a licensed ADS extract and a source-consistent operational AQI/UV feature contract if pursuing pollutant-based predictors.
+- [ ] Match prospective captures with later verification data and repeat availability and drift checks outside the reconstructed archive.
 - [ ] Store permitted raw inputs and versioned engineered features in Hopsworks. Verify idempotent storage, training reads and label coverage.
 
-## Phase 4 — Evaluation and registry
+- [x] Compare SARIMAX, Random Forest and LSTM with an availability-safe frozen daily baseline on common chronological train, validation and test windows.
+- [x] Report measured MAE, RMSE and R² by target and horizon, plus Brier score, classification accuracy and circular metrics. Fit preprocessing on training folds and enforce horizon cutoffs.
+- [x] Generate Random Forest TreeSHAP and register measured artifacts locally. Validate fitted artifact reload and validation-only promotion.
+- [ ] Verify Hopsworks registry publication, reload and version recovery. Reevaluate a live daily-lag baseline when enough eligible captures are available.
 
-- [ ] Compare SARIMAX, Random Forest and LSTM with a 24-hour seasonal naive baseline on common chronological train, validation and test windows.
-- [ ] Report measured MAE, RMSE and R² by target and horizon, plus probability and circular metrics. Fit preprocessing on training folds, enforce horizon cutoffs and keep a final holdout.
-- [ ] Produce SHAP explanations for an applicable fitted model and register artifacts and metrics. Validate model reload, comparable promotion and rollback.
+## Phase 6 — Inference, agents and monitoring
 
-## Phase 5 — Inference, agents and monitoring
+- [x] Issue and persist hours 1–24 in the local Forecast Ledger. Carry shared state across graph runs.
+- [x] Implement and test four LangGraph nodes, deterministic rules, report cadence, constrained Groq formatting and deterministic fallback.
+- [x] Implement forecast, agent, LLM and drift event storage. Verify insufficient-sample handling and mocked retraining decisions.
+- [x] Group project advisories, quantify holdout misses and false alarms, guard retraining requests against stale evidence, and verify missed-hour recovery.
+- [ ] Verify operational Hopsworks ledger writes, authenticated Groq and hosted drift dispatch. Accumulate matured prospective errors and verify alert quality with independent data.
 
-- [ ] Issue and persist hours 1–24 in Hopsworks and the Forecast Ledger. Carry shared state across runs.
-- [ ] Implement four LangGraph nodes. Test deterministic rules for all audiences and metrics, grounded Groq summaries, fallbacks and report cadence.
-- [ ] Persist all assignment logs with sensitive fields redacted. Detect feature and realized-error drift, notify the team and request retraining at configured thresholds.
+## Phase 7 — Automation and delivery
 
-## Phase 6 — Automation and delivery
-
-- [ ] Enable offline CI, hourly ingestion/forecasting, daily training and drift-triggered training with scoped secrets and concurrency controls.
-- [ ] Deploy and verify the public Streamlit dashboard with all assignment panels and validate an end-to-end run and failed-job recovery.
-- [ ] Complete the README and report with measured results and limitations. Verify the public dashboard URL and request permission to push. Submit only the repository URL.
+- [x] Write gated CI, hourly ingestion and forecasting, daily training and drift dispatch definitions.
+- [x] Verify a local end-to-end run and replay, and render all seven Streamlit tabs. Record measured results and limitations.
+- [x] Review the source, tests, executed notebooks and design system for the authorized `main` release. Run the full local suite and scan the release for credentials and generated data.
+- [x] Make hosted hourly and training jobs require the `main` branch, free-runner and cloud readiness flags, Hopsworks connection variables and a secret-presence check before setup.
+- [ ] Enable and verify hosted workflows with confirmed free runner access and cloud service acceptance.
+- [ ] Obtain separate authorization for public deployment. Publish and verify the dashboard URL, update the README and submit only the repository URL.

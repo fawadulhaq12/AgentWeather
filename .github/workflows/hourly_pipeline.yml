@@ -1,1 +1,66 @@
-# TODO: Configure hourly ingestion and inference after pipelines are implemented.
+name: Hourly AgentWeather
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '50 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: agentweather-hourly
+  cancel-in-progress: false
+jobs:
+  forecast:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.AGENTWEATHER_FREE_RUNNERS_CONFIRMED == 'true' &&
+      vars.AGENTWEATHER_CLOUD_READY == 'true' &&
+      vars.HOPSWORKS_PROJECT != '' && vars.HOPSWORKS_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      retraining_id: ${{ steps.hourly.outputs.retraining_id }}
+    steps:
+      - name: Require Hopsworks credentials
+        env:
+          HOPSWORKS_CONFIGURED: ${{ secrets.HOPSWORKS_API_KEY != '' }}
+        run: |
+          if [ "$HOPSWORKS_CONFIGURED" != "true" ]; then
+            echo "::error::Configure the HOPSWORKS_API_KEY repository secret before enabling cloud jobs."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pipelines.cloud_pipeline hourly
+        id: hourly
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_PROJECT: ${{ vars.HOPSWORKS_PROJECT }}
+          HOPSWORKS_HOST: ${{ vars.HOPSWORKS_HOST }}
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          AQICN_API_KEY: ${{ secrets.AQICN_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          TF_NUM_INTRAOP_THREADS: '2'
+          TF_NUM_INTEROP_THREADS: '2'
+  dispatch:
+    needs: forecast
+    if: needs.forecast.outputs.retraining_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch drift retraining
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_ID: ${{ needs.forecast.outputs.retraining_id }}
+        run: |
+          printf 'Drift monitor requested retraining (%s).\n' "$REQUEST_ID" >> "$GITHUB_STEP_SUMMARY"
+          printf '::warning::Drift monitor requested retraining (%s).\n' "$REQUEST_ID"
+          gh workflow run training_pipeline.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "request_id=$REQUEST_ID"

@@ -45,17 +45,27 @@ Submit only the GitHub repository URL. The repository must contain complete work
 
 ## Requirement-to-implementation traceability
 
+See the [independent final audit](reports/final_project_audit.md) for the requirement-by-requirement results and the [development checkpoint](DEVELOPMENT_STATUS.md) for the remaining external acceptance gates.
+
 A checked item indicates implementation and verification for the stated scope.
 
 | Status | Assignment requirement | Implementation or planned evidence |
 | --- | --- | --- |
 | [x] | Source adapters, standard units, timestamps and provenance | [Ingestion modules](src/ingestion), [provider contracts](reports/data_sources.md), mocked tests |
-| [ ] | Confirm Islamabad source coverage, sufficient history and licensed station evidence | Live diagnostics and coverage audit |
-| [ ] | Source fusion, imputation, engineered features, target shifts and reserved inference rows | `src/features/`, shared feature pipeline, point-in-time tests |
+| [x] | Local provider infrastructure and diagnostics | Combined and per-provider probes, reusable Hopsworks and Groq clients, Open-Meteo live results |
+| [ ] | Keyed provider and Hopsworks permission verification | Authenticated OpenWeather, AQICN, Groq and Hopsworks probes and distinct write acceptance checks |
+| [x] | Collect and audit the Islamabad reference history | [Historical coverage](reports/historical_coverage.md), resumable Parquet backfill |
+| [ ] | Confirm licensed independent station evidence and acquire historical serving vintages | Station permission, paired coverage audit and prospective or as-issued archive |
+| [x] | UTC alignment, source separation, imputation, exact-hour reference targets and reserved inference grid | `src/features/`, `pipelines/backfill_pipeline.py`, point-in-time tests |
+| [x] | Exploratory analysis of the backfilled history | [Exploration](notebooks/01_data_exploration.ipynb), [EDA](notebooks/02_eda.ipynb), dashboard statistics exports |
+| [x] | Engineer time, rolling, lag, change and quality features with a shared hourly pipeline | `src/features/engineering.py`, `pipelines/feature_pipeline.py`, [feature notebook](notebooks/03_feature_engineering.ipynb), local storage and schema tests |
+| [ ] | Accumulate eligible feature history for model training | IFS reconstructed cohort and live shadow issuance verified. Prospective model evaluation and numerical CAMS parity remain open. |
+| [x] | Establish offline modeled-reference training cohorts with explicit availability and 24-hour boundary purges | [Predictor coverage](reports/predictor_coverage.md), local IFS and calendar benchmarks; evidence remains separate from live validation |
 | [ ] | Store raw observations and engineered features | `src/storage/feature_store.py`, Hopsworks integration |
-| [ ] | Three model families, seasonal baseline, chronological evaluation and all metrics | `src/models/`, training pipeline, measured notebook/report results |
-| [ ] | Registry and validation-based promotion | `src/storage/model_registry.py`, comparable validation and promotion tests |
-| [ ] | Four agents, 24-hour forecast, deterministic alerts/report fallbacks, team notifications and persistent state | `src/agents/`, Forecast Ledger, inference pipeline |
+| [x] | Local comparison of three model families against an availability-safe daily profile | Matched folds and an exact retrospective previous-day comparator. The as-of baseline recorded zero eligible lead rows on both holdouts. |
+| [x] | Local registry, validation-based promotion and artifact reload | `src/storage/model_registry.py`, measured fitted registry and graph execution |
+| [x] | Local four-node graph, 24-hour forecast, deterministic alerts and report fallbacks | `src/agents/`, Forecast Ledger, inference pipeline and replay tests |
+| [ ] | Hosted model registry, API-authenticated Groq and team drift notification | Hopsworks model write/download acceptance, live Groq, hosted workflow dispatch |
 | [ ] | Complete logs, drift metrics and retraining actions in Hopsworks | `src/monitoring/`, Forecast Ledger integration |
 | [ ] | Hourly runs, daily and drift-requested training, automated CI | `.github/workflows/`, GitHub Actions logs |
 | [ ] | Public dashboard containing all requested views | `dashboard/`, deployed URL and smoke checks |
