@@ -33,7 +33,11 @@ def detect(state):
                 checks.append(("/".join(map(str, (metric, *cohort))), "data", value, limits["ks_threshold"],
                                {"evidence_through": evidence}))
     ledger = store.read("forecasts")
-    matured = ledger.loc[ledger.evaluation_status.eq("modeled_reference")] if not ledger.empty else ledger
+    # A historical replay cannot use reference matches recorded after that issue.
+    matured = ledger.iloc[:0]
+    if not ledger.empty and "reference_matched_at" in ledger:
+        matched_at = pd.to_datetime(ledger.reference_matched_at, utc=True, errors="coerce")
+        matured = ledger.loc[ledger.evaluation_status.eq("modeled_reference") & matched_at.le(origin)]
     if not matured.empty:
         for (metric, version, family), sample in matured.groupby(["metric", "model_version", "model_family"]):
             _, _, artifact = state["registry"].bundle(version)

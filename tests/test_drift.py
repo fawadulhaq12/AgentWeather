@@ -23,6 +23,7 @@ def test_model_drift_uses_matching_version_and_persists_retryable_request(tmp_pa
         {"forecast_id": str(i), "evaluation_status": "modeled_reference", "metric": "temperature_c",
          "model_version": "version1", "model_family": "random_forest",
          "target_time": clock - pd.Timedelta(hours=i + 1), "value": 30.0,
+         "reference_matched_at": clock - pd.Timedelta(minutes=1),
          "reference_value": 20.0, "lead_hours": 1} for i in range(24)
     ])
     tables.upsert("forecasts", forecast, ["forecast_id"])
@@ -53,3 +54,18 @@ def test_simulated_gradual_and_sudden_drift_cross_the_fixed_threshold():
     scores = [compare(reference, reference + offset) for offset in shifts]
     assert scores == sorted(scores)
     assert [score > 0.35 for score in scores] == [False, False, True, True]
+
+
+def test_drift_ignores_late_and_unstamped_reference_matches(tmp_path):
+    tables = LocalTables(tmp_path)
+    clock = pd.Timestamp("2026-12-05T02:00:00Z")
+    forecasts = pd.DataFrame({
+        "forecast_id": ["future", "legacy"], "evaluation_status": "modeled_reference",
+        "reference_matched_at": [clock + pd.Timedelta(hours=1), pd.NaT],
+    })
+    tables.upsert("forecasts", forecasts, ["forecast_id"])
+    registry = Mock()
+    assert detect({"store": tables, "registry": registry, "issue_time": clock})["retraining_id"] is None
+    registry.bundle.assert_not_called()
+    [model] = [event for event in events(tables, "drift_events") if event["type"] == "model"]
+    assert model["status"] == "insufficient"

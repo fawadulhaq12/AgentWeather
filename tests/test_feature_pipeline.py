@@ -1,6 +1,6 @@
 """Causal feature and storage contracts using synthetic in-memory test inputs only."""
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import numpy as np
@@ -135,6 +135,18 @@ def test_snapshot_storage_is_idempotent(settings, monkeypatch):
     assert all(path.is_file() for path in first)
     weather.assert_called_once()
     air.assert_called_once()
+
+
+def test_capture_crossing_hour_uses_actual_retrieval_slot(settings, monkeypatch):
+    started = datetime(2026, 12, 5, 10, 59, 59, tzinfo=UTC)
+    captured = started + timedelta(seconds=2)
+    monkeypatch.setattr(pipeline, "datetime", Mock(now=Mock(return_value=started)))
+    reading = Reading(settings.city_id, captured, captured, pipeline.WEATHER_SOURCE,
+                      DataKind.PROVIDER_FORECAST, 0, ())
+    monkeypatch.setattr(pipeline, "fetch_weather_forecast", Mock(return_value=[reading]))
+    first, = pipeline.capture_forecasts(settings, sources=(pipeline.WEATHER_SOURCE,))
+    assert first.stem == "20261205T11Z"
+    assert list(first.parent.glob("*.parquet")) == [first]
 
 
 def test_forecast_liquid_rain_uses_both_components(settings, monkeypatch):

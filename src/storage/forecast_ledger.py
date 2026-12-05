@@ -28,6 +28,7 @@ def store_forecasts(store, frame: pd.DataFrame):
     rows["event_ms"] = rows["issue_time"].astype("datetime64[ns, UTC]").astype("int64") // 1_000_000
     rows["created_at"] = pd.Timestamp.now(tz="UTC")
     rows["reference_value"] = float("nan")
+    rows["reference_matched_at"] = pd.Series(pd.NaT, index=rows.index, dtype="datetime64[ns, UTC]")
     rows["evaluation_status"] = "awaiting_reference"
     start_ms = int(rows.event_ms.iloc[0])
     existing = store.read_since("forecasts", start_ms)
@@ -60,6 +61,7 @@ def match_reference(store, reference, cutoff):
     if block.empty:
         return 0
     block["reference_value"] = block.pop("matched")
+    block["reference_matched_at"] = pd.Timestamp.now(tz="UTC")
     block["evaluation_status"] = "modeled_reference"
     store.upsert("forecasts", block, ["forecast_id"])
     return len(block)

@@ -1,6 +1,7 @@
 """Hourly local collector with durable snapshots and per-source failure logs."""
 from datetime import UTC, datetime
 import json
+from pathlib import Path
 
 import pandas as pd
 
@@ -10,6 +11,24 @@ from src.features.ifs_serving import issue_design
 from src.ingestion.historical_data import write_parquet
 from src.ingestion.http import IngestionError
 from src.ingestion.ifs_runs import IFS_SOURCE
+
+
+def recover_gap(path: Path) -> dict:
+    """Describe missed hourly slots preceding the current successful capture."""
+    def slot(snapshot):
+        return pd.to_datetime(snapshot.stem, format="%Y%m%dT%HZ", utc=True)
+
+    current = slot(path)
+    previous = max(
+        (slot(snapshot) for snapshot in path.parent.glob("*.parquet") if snapshot.stem < path.stem),
+        default=None,
+    )
+    if previous is None or current - previous <= pd.Timedelta(hours=1):
+        return {}
+    first_missing = previous + pd.Timedelta(hours=1)
+    last_missing = current - pd.Timedelta(hours=1)
+    return {"first_missing_utc": first_missing.isoformat(), "last_missing_utc": last_missing.isoformat(),
+            "missing_hours": int((current - first_missing) / pd.Timedelta(hours=1))}
 
 
 def collect(settings: Settings) -> int:
@@ -41,7 +60,8 @@ def collect(settings: Settings) -> int:
                 if len(rows) != 24 or age > settings.stale_minutes or rows["observation_time"].max() <= start:
                     raise IngestionError("Forecast snapshot is stale or incomplete")
                 event.update(rows=len(rows), request_origin=origin.isoformat(), age_minutes=round(age, 2),
-                             provider_issued_at=None)
+                             captured_utc=rows.ingested_at.max().isoformat(), provider_issued_at=None,
+                             **recover_gap(paths[0]))
             event["status"] = "ok"
         except (IngestionError, OSError, ValueError) as error:
             event.update(status="failed", error=str(error) if isinstance(error, IngestionError)

@@ -87,14 +87,13 @@ def snapshot_root(settings: Settings) -> Path:
 def capture_forecasts(settings: Settings, *, sources: tuple[str, ...] = (WEATHER_SOURCE, AIR_SOURCE)) -> list[Path]:
     """Persist prospective provider captures once per source and UTC capture hour."""
     slots = []
-    capture_hour = pd.Timestamp(datetime.now(UTC)).floor("h")
-    stamp = capture_hour.strftime("%Y%m%dT%HZ")
     for source, fetch in (
         (WEATHER_SOURCE, fetch_weather_forecast), (AIR_SOURCE, fetch_air_forecast),
     ):
         if source not in sources:
             continue
-        path = snapshot_root(settings) / source / f"{stamp}.parquet"
+        capture_hour = pd.Timestamp(datetime.now(UTC)).floor("h")
+        path = snapshot_root(settings) / source / f"{capture_hour:%Y%m%dT%HZ}.parquet"
         if not path.exists():
             rows = fetch(settings)
             if not rows or any(
@@ -103,11 +102,17 @@ def capture_forecasts(settings: Settings, *, sources: tuple[str, ...] = (WEATHER
                 for row in rows
             ):
                 raise IngestionError("Unexpected source or provenance in forecast snapshot")
+            # The request may complete after the next UTC hour starts.
+            actual_slot = pd.Timestamp(max(row.ingested_at for row in rows)).tz_convert("UTC").floor("h")
+            path = path.with_name(f"{actual_slot:%Y%m%dT%HZ}.parquet")
             frame = pd.DataFrame([
                 {**asdict(row), "kind": str(row.kind),
                  "aqi_scale": str(row.aqi_scale) if row.aqi_scale else None}
                 for row in rows
             ]).drop_duplicates("observation_time")
+            if path.exists():
+                slots.append(path)
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             # An atomic hard link publishes only the first successful capture,
             # even when two processes race to initialize the same source-hour.

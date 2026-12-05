@@ -3,13 +3,17 @@ from dataclasses import replace
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from config.settings import get_settings
 from pipelines.cloud_pipeline import note_missed_issues
+from pipelines.collect_snapshots import recover_gap
+from pipelines import rain_challenger
+from pipelines.rain_challenger import rain_design
 from pipelines.weather_benchmark import weather_folds
 from src.agents.alert_agent import group_advisories
 from src.features.targets import LABEL_FIELDS
-from src.features.training_data import WEATHER_LABELS
+from src.features.training_data import WEATHER_INPUTS, WEATHER_LABELS
 from src.models.persistence import previous_day
 from src.models.rain import calibrate, calibrated, rain_scores, threshold_for
 from src.monitoring.advisory import evaluate_advisories
@@ -89,3 +93,37 @@ def test_missed_schedule_is_recorded_without_fabricated_issues(tmp_path):
     assert len(tables.read("forecasts")) == 1
     [gap] = events(tables, "failures")
     assert gap["missing_hours"] == 3
+
+
+def test_capture_recovery_reports_only_uncollected_hours(tmp_path):
+    previous = tmp_path / "20261205T07Z.parquet"
+    resumed = tmp_path / "20261205T10Z.parquet"
+    previous.touch()
+    resumed.touch()
+    assert recover_gap(previous) == {}
+    assert recover_gap(resumed) == {"missing_hours": 2, "first_missing_utc": "2026-12-05T08:00:00+00:00",
+                                   "last_missing_utc": "2026-12-05T09:00:00+00:00"}
+    assert sorted(tmp_path.iterdir()) == [previous, resumed]
+
+
+def test_rain_context_uses_forecasts_from_the_same_origin_only():
+    frame = pd.DataFrame({field: 0.0 for field in WEATHER_INPUTS}, index=range(48))
+    frame["city_id"] = "test"
+    frame["lead_hours"] = list(range(1, 25)) * 2
+    frame["issue_time"] = pd.date_range("2026-08-01", periods=2, freq="h", tz="UTC").repeat(24)
+    frame.loc[24, "ifs_rain_mm"] = 8
+    frame["target_rain_occurrence"] = 1
+    design = rain_design(frame)
+    assert "target_rain_occurrence" not in design
+    assert design.ifs_rain_nearby_max.iloc[23:27].tolist() == [0, 8, 8, 0]
+
+
+def test_rain_benchmark_rejects_unavailable_run_before_fitting(tmp_path, monkeypatch):
+    origin = pd.Timestamp("2026-08-01T12:00Z")
+    calendar = pd.DataFrame({"issue_time": [origin], "split": ["test"]})
+    unavailable = pd.DataFrame({"issue_time": [origin], "estimated_available_at": [origin],
+                                "availability_mode": ["reconstructed_guard"]})
+    monkeypatch.setattr(rain_challenger, "weather_folds", lambda *_: {"train": unavailable})
+    with pytest.raises(ValueError, match="unavailable at issuance"):
+        rain_challenger.evaluate(calendar, unavailable, tmp_path)
+    assert not list(tmp_path.iterdir())
