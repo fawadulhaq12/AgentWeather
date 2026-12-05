@@ -1,10 +1,11 @@
 """Keyless Open-Meteo weather, reanalysis and CAMS air-quality adapters."""
+import json
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from config.settings import OPENMETEO_AIR, OPENMETEO_ARCHIVE, OPENMETEO_FORECAST, Settings
 from src.ingestion.http import IngestionError, get_json
-from src.ingestion.schema import AQIScale, DataKind, Reading, object_field, reading, timestamp
+from src.ingestion.schema import AQIScale, DataKind, Reading, number, object_field, reading, timestamp
 
 WEATHER_FIELDS = {
     "temperature_2m": ("temperature_c", "°C"),
@@ -17,6 +18,8 @@ WEATHER_FIELDS = {
 
 FORECAST_FIELDS = {
     **WEATHER_FIELDS,
+    "rain": ("rain_mm", "mm"),
+    "showers": ("showers_mm", "mm"),
     "precipitation_probability": ("rain_probability_pct", "%"),
     "uv_index": ("uv_index", ""),
 }
@@ -64,6 +67,17 @@ def _hourly(
             raise IngestionError(f"{source}: unexpected units for {key}")
         series[field] = values
 
+    if "showers_mm" in series:
+        # The live endpoint splits liquid rain into large-scale and convective
+        # components. ERA5's historical rain field already includes both.
+        rain = map(number, series["rain_mm"])
+        showers = map(number, series.pop("showers_mm"))
+        series["rain_mm"] = [
+            large_scale + convective
+            if large_scale is not None and convective is not None and min(large_scale, convective) >= 0
+            else None
+            for large_scale, convective in zip(rain, showers, strict=True)
+        ]
     now = datetime.now(UTC)
     rows = []
     for index, time in enumerate(times):
@@ -81,6 +95,11 @@ def _hourly(
         rows.append(reading(
             settings, valid_at, now, source, kind,
             aqi_scale=scale,
+            provider_values_json=json.dumps({
+                "time": time, "units": units,
+                "values": {key: hourly[key][index] for key in fields if hourly.get(key) is not None},
+                "grid_latitude": payload.get("latitude"), "grid_longitude": payload.get("longitude"),
+            }) if kind in (DataKind.REANALYSIS, DataKind.ARCHIVED_FORECAST) else None,
             **{field: values[index] for field, values in series.items()},
         ))
     return rows
@@ -97,7 +116,7 @@ def fetch_weather_forecast(settings: Settings) -> list[Reading]:
 def fetch_weather_history(settings: Settings, start: date, end: date) -> list[Reading]:
     """Fetch a date range of hourly ERA5 reanalysis, inclusive."""
     return _hourly(
-        settings, "openmeteo_era5", OPENMETEO_ARCHIVE, WEATHER_FIELDS,
+        settings, "openmeteo_era5", OPENMETEO_ARCHIVE, {**WEATHER_FIELDS, "rain": ("rain_mm", "mm")},
         DataKind.REANALYSIS, start_date=start.isoformat(), end_date=end.isoformat(),
         models="era5", temperature_unit="celsius", wind_speed_unit="kmh", precipitation_unit="mm",
     )

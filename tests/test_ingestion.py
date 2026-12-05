@@ -73,11 +73,13 @@ def test_air_pollutant_units_and_scale(monkeypatch, settings):
 def test_aqicn_station_is_transient_and_subindices_are_not_concentrations(monkeypatch, settings, stamp):
     payload = {"status": "ok", "data": {
         "idx": 123, "time": stamp, "aqi": 105, "iaqi": {"pm25": {"v": 105}},
+        "city": {"geo": [settings.latitude, settings.longitude]},
     }}
     monkeypatch.setattr(requests, "get", Mock(return_value=response(payload)))
     row = aqicn.fetch_station_air(settings)
     assert row.observation_time == datetime(2024, 1, 1, tzinfo=UTC)
     assert row.station_id == "123"
+    assert row.station_distance_km == 0
     assert row.kind == DataKind.STATION_OBSERVATION and row.ephemeral
     assert row.aqi_scale == AQIScale.US_AQI_WAQI and row.aqi == 105
     assert row.pm25_ug_m3 is None

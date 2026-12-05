@@ -3,12 +3,13 @@ import os
 from dataclasses import dataclass
 from datetime import UTC
 from pathlib import Path
+import re
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=False, interpolate=False)
 
 FORECAST_HOURS = 24
 STORAGE_TIMEZONE = UTC
@@ -19,6 +20,8 @@ AQICN_FEED = "https://api.waqi.info/feed"
 OPENMETEO_FORECAST = "https://api.open-meteo.com/v1/forecast"
 OPENMETEO_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 OPENMETEO_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
+GROQ_DEFAULT_MODEL = "openai/gpt-oss-20b"
+GROQ_BASE_URL = "https://api.groq.com"
 
 
 class ConfigurationError(ValueError):
@@ -45,6 +48,36 @@ def require_setting(name: str) -> str:
     if not value:
         raise ConfigurationError(f"Set {name} in the environment or local .env")
     return value
+
+
+def configured(name: str) -> bool:
+    """Check presence without returning a secret to the caller."""
+    return bool(os.getenv(name, "").strip())
+
+
+def require_api_key(name: str) -> str:
+    """Reject whitespace and control characters without echoing the key."""
+    value = require_setting(name)
+    if not re.fullmatch(r"[!-~]+", value):
+        raise ConfigurationError(f"{name} must contain a single printable token")
+    return value
+
+
+def hopsworks_endpoint() -> tuple[str, int]:
+    """Accept a project cluster hostname and a separate HTTPS port."""
+    hostname = require_setting("HOPSWORKS_HOST")
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?", hostname):
+        raise ConfigurationError("HOPSWORKS_HOST must be a cluster hostname without a URL, port or path")
+    if _value("HOPSWORKS_HOSTNAME_VERIFICATION", "true").lower() not in ("true", "1", "y", "yes"):
+        raise ConfigurationError("Hopsworks hostname verification must be enabled")
+    return hostname, int(_number("HOPSWORKS_PORT", "443", 1, 65535, whole=True))
+
+
+def groq_model() -> str:
+    model = _value("GROQ_MODEL", GROQ_DEFAULT_MODEL) or GROQ_DEFAULT_MODEL
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", model):
+        raise ConfigurationError("GROQ_MODEL must be a model identifier")
+    return model
 
 
 @dataclass(frozen=True)

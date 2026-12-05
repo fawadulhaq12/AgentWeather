@@ -1,7 +1,7 @@
 """OpenWeather current weather and gridded air-pollution adapters."""
 from datetime import UTC, datetime
 
-from config.settings import OPENWEATHER_AIR, OPENWEATHER_CURRENT, Settings, require_setting
+from config.settings import OPENWEATHER_AIR, OPENWEATHER_CURRENT, Settings, require_api_key
 from src.ingestion.http import IngestionError, get_json
 from src.ingestion.schema import AQIScale, DataKind, Reading, number, object_field, reading, timestamp
 
@@ -14,7 +14,7 @@ POLLUTANTS = {
 def _fetch(source: str, url: str, settings: Settings, **params: str) -> dict:
     data = get_json(source, url, {
         "lat": settings.latitude, "lon": settings.longitude,
-        "appid": require_setting("OPENWEATHER_API_KEY"), **params,
+        "appid": require_api_key("OPENWEATHER_API_KEY"), **params,
     }, settings)
     if "cod" in data and data["cod"] not in (200, "200"):
         raise IngestionError(f"{source}: provider rejected request")

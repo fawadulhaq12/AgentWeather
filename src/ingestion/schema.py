@@ -51,6 +51,11 @@ class Reading:
     so2_ug_m3: float | None = None
     o3_ug_m3: float | None = None
     station_id: str | None = None
+    rain_mm: float | None = None
+    issued_at: datetime | None = None
+    available_at: datetime | None = None
+    provider_values_json: str | None = None
+    station_distance_km: float | None = None
 
     @property
     def ephemeral(self) -> bool:
@@ -98,6 +103,8 @@ def reading(
     settings: Settings, valid_at: datetime, ingested_at: datetime, source: str,
     kind: DataKind, *, live: bool = False, flags: tuple[str, ...] = (),
     aqi_scale: AQIScale | None = None, station_id: str | None = None,
+    provider_values_json: str | None = None,
+    station_distance_km: float | None = None,
     **measurements: Any,
 ) -> Reading:
     """Add per-field quality flags and preserve null metrics."""
@@ -122,7 +129,8 @@ def reading(
         flags += ("future_time",)
     return Reading(
         settings.city_id, valid_at, ingested_at, source, kind, age, flags,
-        aqi_scale=aqi_scale, station_id=station_id, **values,
+        aqi_scale=aqi_scale, station_id=station_id, available_at=ingested_at,
+        provider_values_json=provider_values_json, station_distance_km=station_distance_km, **values,
     )
 
 

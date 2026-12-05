@@ -16,6 +16,11 @@ logger = logging.getLogger(__name__)
 class IngestionError(RuntimeError):
     """A safe-to-report provider or payload failure."""
 
+    def __init__(self, message: str, *, status: int | None = None, reachable: bool | None = None):
+        super().__init__(message)
+        self.status = status
+        self.reachable = True if status is not None else reachable
+
 
 def _retry_after(value: str | None) -> float:
     if not value:
@@ -51,9 +56,9 @@ def get_json(
                 try:
                     payload = response.json()
                 except ValueError:
-                    raise IngestionError(f"{source}: invalid JSON") from None
+                    raise IngestionError(f"{source}: invalid JSON", status=status) from None
                 if not isinstance(payload, dict):
-                    raise IngestionError(f"{source}: expected a JSON object")
+                    raise IngestionError(f"{source}: expected a JSON object", status=status)
                 logger.info("provider_response", extra={"provider": source, "http_status": status})
                 return payload
             reason = f"HTTP {status}"
@@ -65,7 +70,7 @@ def get_json(
             extra={"provider": source, "attempt": attempt, "http_status": status, "reason": reason},
         )
         if not retryable or attempt == settings.attempts or retry_after > settings.max_retry_delay:
-            raise IngestionError(f"{source}: {reason}")
+            raise IngestionError(f"{source}: {reason}", status=status, reachable=False)
         delay = min(settings.max_retry_delay, settings.backoff_seconds * 2 ** (attempt - 1))
         time.sleep(max(delay, retry_after))
     raise AssertionError("settings must permit at least one attempt")

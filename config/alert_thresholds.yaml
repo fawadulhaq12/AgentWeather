@@ -22,3 +22,10 @@ uv_index:
 wind:
   strong_kmh: 40
   severe_kmh: 60
+drift:
+  ks_threshold: 0.35
+  error_ratio_threshold: 1.5
+  minimum_feature_samples: 30
+  minimum_error_samples: 24
+  cooldown_hours: 24
+  request_ttl_hours: 48
