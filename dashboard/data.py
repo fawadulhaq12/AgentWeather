@@ -39,7 +39,9 @@ def _read(tables):
         forecasts = tables.read("forecasts")
     sources = []
     for group, label in (("raw_openmeteo_weather_forecast", "Open-Meteo weather"),
-                         ("raw_openmeteo_cams_forecast", "Open-Meteo CAMS")):
+                         ("raw_openmeteo_cams_forecast", "Open-Meteo CAMS"),
+                         ("raw_openweather_current", "OpenWeather current weather"),
+                         ("raw_openweather_air", "OpenWeather air pollution")):
         capture = tables.read_since(group, cut)
         if not capture.empty:
             sources.append({"Provider": label,

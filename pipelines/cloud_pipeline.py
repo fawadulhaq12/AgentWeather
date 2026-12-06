@@ -27,9 +27,14 @@ from src.storage.forecast_ledger import match_reference
 from src.storage.model_registry import promote
 
 
+def reference_training_path(settings):
+    """Locate the audited calendar cohort used by cloud training."""
+    return (settings.processed_dir / location_key(settings) / "2024-12-01_2026-11-28"
+            / "training_v1" / "calendar_reference.parquet")
+
+
 def seed(settings, tables):
-    path = settings.processed_dir / location_key(settings) / "2024-12-01_2026-11-28" / "training_v1"
-    data = pd.read_parquet(path / "calendar_reference.parquet")
+    data = pd.read_parquet(reference_training_path(settings))
     publish_reference_summary(settings, tables, data)
     for column in ("issue_time", "target_time"):
         data[column] = data[column].dt.tz_localize(None)

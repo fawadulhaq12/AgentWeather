@@ -3,7 +3,7 @@
 ## Service activation and cost
 
 - [x] Record official offers, quotas, payment requirements and project activation status for all seven providers in [the service cost report](reports/service_costs.md). Use only verified ongoing free options within PKR 0.
-- [ ] Phase 2: Verify OpenWeather Standard Free and AQICN after account authorization. Reuse the live-verified keyless Open-Meteo endpoints and permitted local history. Keep AQICN records transient.
+- [x] Verify live OpenWeather Current Weather and Air Pollution and authenticate the AQICN station API. Reuse the live-verified keyless Open-Meteo endpoints and keep AQICN records transient.
 - [ ] Phase 5: Verify the actual Hopsworks Free account offer and capacity before creating a project or writing data. Continue storage integration and mocked checks locally while authorization or plan confirmation is pending.
 - [ ] Phase 6: Activate live Groq requests only after confirming the organization is on Free. Develop and test deterministic fallback and mocked responses in parallel.
 - [ ] Confirm hosted resource limits for scheduled workloads and complete the gated cloud acceptance checks in the [deployment runbook](reports/deployment.md).
@@ -26,8 +26,10 @@
 - [x] Add credential-presence and read-only diagnostics plus mocked ingestion and configuration tests.
 - [x] Verify keyless Open-Meteo integration for Islamabad. Both forecast endpoints returned 24 future hours, and a one-day historical probe returned 24 ERA5 and 24 CAMS rows.
 - [x] Add a combined live diagnostics command, Hopsworks SDK connection and Groq catalogue, minimal completion and deterministic fallback support.
-- [ ] Verify keyed live integrations and confirm licensed station data availability before choosing operational labels.
-- [ ] Verify Hopsworks project authentication and metadata read access, then independently verify Feature Store and Model Registry write permissions when resources are needed.
+- [ ] Confirm suitable fresh AQICN station coverage and licensed independent station data before choosing operational labels.
+- [x] Verify Hopsworks project authentication and Feature Store and Model Registry metadata access.
+- [ ] Confirm the actual Hopsworks plan and available storage, then independently verify Feature Store and Model Registry writes and read-back.
+- [x] Check a bounded 48-row acceptance sample and active model artifacts locally. Prepare Feature Group and Feature View round trips and a registry restore that preserves the validated serving policy.
 
 ## Phase 3 — Historical backfill and preprocessing
 
@@ -71,7 +73,8 @@
 - [x] Implement forecast, agent, LLM and drift event storage. Verify insufficient-sample handling and mocked retraining decisions.
 - [x] Group project advisories, quantify holdout misses and false alarms, guard retraining requests against stale evidence, and verify missed-hour recovery.
 - [x] Timestamp recorded reference matches and exclude unavailable matches from historical drift replay.
-- [ ] Verify operational Hopsworks ledger writes, authenticated Groq and hosted drift dispatch. Accumulate matured prospective errors and verify alert quality with independent data.
+- [x] Authenticate the Groq model catalogue and confirm that the configured model is enabled. Render the seven dashboard tabs against the authenticated Hopsworks project's empty state.
+- [ ] Verify operational Hopsworks ledger writes, Groq report generation and hosted drift dispatch. Accumulate matured prospective errors and verify alert quality with independent data.
 
 ## Phase 7 — Automation and delivery
 

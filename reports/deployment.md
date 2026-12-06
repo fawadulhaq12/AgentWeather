@@ -16,6 +16,12 @@ Standard Linux CI has passed. Hosted acceptance requires runs against the config
 
 Use an ongoing Free project with enough capacity and a scoped identity. Keep the cloud-readiness variable unset while collecting this evidence. Start with `python -m src.ingestion.diagnostics hopsworks` for login and metadata access. A successful read-only probe does not establish write access.
 
+Run `python -m pipelines.cloud_acceptance --source-artifacts <artifact-directory>` to check the local training sample and active model bundles before connecting. For live acceptance, add `--project-id` with the intended numeric project ID and `--confirm-free-project` after confirming ongoing free account access and sufficient storage. The command checks the connected project ID, writes a 48-row sample to `agentweather_readiness_calendar` version 1, and verifies retrieval from that group and `agentweather_readiness_calendar_view` version 1. This sample stays separate from the production training cohort.
+
+After the sample passes, add `--restore-models` to register the existing approved serving bundles, download them into an empty cache, and compare numerical predictions across the saved families. The command restores the existing local serving pointers only after the comparison passes and stops if the cloud ledger already has a different active policy.
+
+In [GitHub Actions settings](https://github.com/fawadulhaq12/AgentWeather/settings/secrets/actions), configure repository secrets `HOPSWORKS_API_KEY`, `OPENWEATHER_API_KEY`, `AQICN_API_KEY`, and `GROQ_API_KEY`. Configure `HOPSWORKS_PROJECT`, `HOPSWORKS_HOST`, and optionally `GROQ_MODEL` under Variables. Routine tests use `AGENTWEATHER_FREE_RUNNERS_CONFIRMED` and require no provider secrets. Configure `AGENTWEATHER_CLOUD_READY` only after live acceptance and explicit authorization to activate the cloud schedules.
+
 | Acceptance check | Evidence after authorization |
 | --- | --- |
 | Feature groups and inserts | From the documented seed and hourly commands, verify permitted raw forecast groups and the operational and issue-time feature groups. Read rows back and compare city, source, recorded UTC time and keys. |
@@ -24,7 +30,7 @@ Use an ongoing Free project with enough capacity and a scoped identity. Keep the
 | Forecast Ledger and persistent state | Reopen the project independently and check the same issue's 24 leads across the nine series, timestamps and identifiers. Replay that issue and verify deduplication and retained reference fields. |
 | Agent and monitoring records | Read back the agent decisions, report and LLM status, drift and failure groups. A controlled test event should be labeled as a test. Inspect the returned status, provenance and access controls without exposing secrets or persisting restricted AQICN values. |
 
-No live Feature Store or Model Registry write/read acceptance has run against the current local configuration. Use the local adapters until the Free account and key are authorized.
+Project authentication, Feature Store and Model Registry metadata, and all seven dashboard tabs in the authenticated empty-store state have passed. The project metadata API did not expose the billing plan or available storage. Cloud writes and downloads require confirmation of the ongoing Free plan and capacity. Existing local artifacts remain available for development and testing.
 
 ## Operational recovery
 

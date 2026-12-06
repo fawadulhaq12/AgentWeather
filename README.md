@@ -54,6 +54,8 @@ Run the status check first. It shows setting names and presence only. Live diagn
 
 For Hopsworks, the Python client guide lists `PROJECT`, `FEATURESTORE`, `JOB` and `KAFKA`. Model registration also needs `MODELREGISTRY`, and artifact uploads need the applicable dataset-write access. Select the required scopes and have a project administrator confirm the role can perform those writes. The read-only probes create no feature groups, model versions or training jobs. [Hopsworks Python integration](https://docs.hopsworks.ai/5.1/user_guides/integrations/python/), [API key scopes](https://docs.hopsworks.ai/dev/user_guides/projects/api_key/api_key_scopes/)
 
+Use `python -m src.ingestion.diagnostics groq --list-models --catalogue-only` to check authentication and model availability without requesting a completion. Run the generation check once the organization is confirmed to use its ongoing Free plan.
+
 See the [provider terms and schema notes](reports/data_sources.md) before storing or publishing provider data. Keep HTTP wire-level debugging disabled for requests with query-string credentials.
 
 ## Historical backfill and EDA

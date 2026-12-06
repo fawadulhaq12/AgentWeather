@@ -21,6 +21,7 @@ def test_dashboard_cold_start(tmp_path, monkeypatch):
     app = AppTest.from_file(str(APP), default_timeout=20).run()
     assert not app.exception and len(app.tabs) == 7
     assert any("Forecasts will appear" in item.value for item in app.info)
+    assert any("Local Parquet" in item.value for item in app.caption)
 
 
 def test_dashboard_redacts_store_error(monkeypatch):

@@ -53,7 +53,8 @@ A checked item indicates implementation and verification for the stated scope.
 | --- | --- | --- |
 | [x] | Source adapters, standard units, timestamps and provenance | [Ingestion modules](src/ingestion), [provider contracts](reports/data_sources.md), mocked tests |
 | [x] | Local provider infrastructure and diagnostics | Combined and per-provider probes, reusable Hopsworks and Groq clients, Open-Meteo live results |
-| [ ] | Keyed provider and Hopsworks permission verification | Authenticated OpenWeather, AQICN, Groq and Hopsworks probes and distinct write acceptance checks |
+| [x] | Keyed provider authentication and metadata reads | Live OpenWeather endpoints, AQICN lookup, Groq model catalogue, and Hopsworks Feature Store and Registry metadata |
+| [ ] | Production provider and Hopsworks acceptance | Suitable fresh AQICN coverage, confirmed Free plans, a live Groq completion, and cloud round trips |
 | [x] | Collect and audit the Islamabad reference history | [Historical coverage](reports/historical_coverage.md), resumable Parquet backfill |
 | [ ] | Confirm licensed independent station evidence and acquire historical serving vintages | Station permission, paired coverage audit and prospective or as-issued archive |
 | [x] | UTC alignment, source separation, imputation, exact-hour reference targets and reserved inference grid | `src/features/`, `pipelines/backfill_pipeline.py`, point-in-time tests |

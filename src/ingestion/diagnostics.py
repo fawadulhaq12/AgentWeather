@@ -1,9 +1,6 @@
 """Read-only service diagnostics. Run status for a local-only presence check."""
 import argparse
-import logging
-import os
 from collections.abc import Callable, Sequence
-from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
@@ -18,7 +15,7 @@ from src.ingestion.openweather import POLLUTANTS, fetch_current_air, fetch_curre
 from src.ingestion.schema import Reading
 from src.storage.hopsworks_connection import connect_hopsworks, sdk_call
 from src.utils.llm_client import complete_text, connect_groq, list_models
-from src.utils.service_errors import ServiceError
+from src.utils.service_errors import ServiceError, quiet_provider_output
 
 SETUP = {
     "openweather": ("OPENWEATHER_API_KEY",),
@@ -45,19 +42,6 @@ class Outcome:
     action: str = ""
 
 
-@contextmanager
-def _quiet_sdk():
-    """Mute wire logs and SDK output in this single-process diagnostic CLI."""
-    previous = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
-    try:
-        with open(os.devnull, "w", encoding="utf-8") as sink:
-            with redirect_stdout(sink), redirect_stderr(sink):
-                yield
-    finally:
-        logging.disable(previous)
-
-
 def _action(service: str, status: int | None) -> str:
     if status == 429:
         return "Wait for the quota reset or Retry-After window before rerunning."
@@ -81,7 +65,7 @@ def _inspect(service: str, check: str, call: Callable[[], str], *, authenticated
         )
     start = perf_counter()
     try:
-        with _quiet_sdk():
+        with quiet_provider_output():
             data = call()
     except ConfigurationError as error:
         return Outcome(service, check, creds, "not tested", "not tested",
@@ -150,7 +134,7 @@ def _hopsworks(settings: Settings) -> list[Outcome]:
                 _inspect("hopsworks", "Model Registry", lambda: _registry(project), authenticated=True)]
     finally:
         try:
-            with _quiet_sdk():
+            with quiet_provider_output():
                 with_context.__exit__(None, None, None)
         except ServiceError:
             pass
@@ -161,7 +145,7 @@ def _registry(project) -> str:
     return "Registry metadata readable; model registration permission unverified"
 
 
-def _groq(settings: Settings, *, show_models: bool) -> list[Outcome]:
+def _groq(settings: Settings, *, show_models: bool, catalogue_only: bool = False) -> list[Outcome]:
     enabled = []
 
     def models():
@@ -173,6 +157,8 @@ def _groq(settings: Settings, *, show_models: bool) -> list[Outcome]:
         return summary
 
     catalogue = _inspect("groq", "model catalogue", models)
+    if catalogue_only:
+        return [catalogue]
     if catalogue.error:
         return [catalogue, Outcome("groq", "minimal completion", catalogue.credentials,
                                   "not tested", "not tested", error="Model listing did not succeed",
@@ -192,7 +178,7 @@ def _groq(settings: Settings, *, show_models: bool) -> list[Outcome]:
     return [catalogue, _inspect("groq", "minimal completion", completion, authenticated=True)]
 
 
-def run(provider: str, settings: Settings, *, show_models: bool = False) -> list[Outcome]:
+def run(provider: str, settings: Settings, *, show_models: bool = False, catalogue_only: bool = False) -> list[Outcome]:
     results = []
     if provider in ("all", "openweather"):
         results.extend([
@@ -210,7 +196,7 @@ def run(provider: str, settings: Settings, *, show_models: bool = False) -> list
     if provider in ("all", "hopsworks"):
         results.extend(_hopsworks(settings))
     if provider in ("all", "groq"):
-        results.extend(_groq(settings, show_models=show_models))
+        results.extend(_groq(settings, show_models=show_models, catalogue_only=catalogue_only))
     if provider in ("all", "openmeteo", "history"):
         day = datetime.now(UTC).date() - timedelta(days=settings.history_lag_days)
         weather = ("temperature_c", "humidity_pct", "precipitation_mm", "wind_speed_kmh", "wind_direction_deg")
@@ -237,6 +223,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("provider", nargs="?", default="status", choices=("status", "all", *SETUP, "history"))
     parser.add_argument("--list-models", action="store_true", help="Show model IDs returned by the authenticated Groq catalogue")
+    parser.add_argument("--catalogue-only", action="store_true", help="Check Groq authentication without generating text")
     args = parser.parse_args(argv)
     if args.provider == "status":
         for name in CREDENTIAL_SETTINGS:
@@ -250,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Configuration error: {error}")
         return 1
     print(f"Live diagnostics for {settings.city} ({settings.latitude:g}, {settings.longitude:g})")
-    results = run(args.provider, settings, show_models=args.list_models)
+    results = run(args.provider, settings, show_models=args.list_models, catalogue_only=args.catalogue_only)
     for item in results:
         latency = f"{item.latency_ms:.0f} ms" if item.latency_ms is not None else "not measured"
         print(f"{item.service} / {item.check} | credentials {item.credentials} | auth {item.authentication}"

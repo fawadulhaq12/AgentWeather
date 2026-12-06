@@ -168,7 +168,11 @@ def test_groq_live_probe_simulation_catalogue_and_acknowledgement(settings, monk
 
     monkeypatch.setattr(diagnostics, "connect_groq", fake_connect)
     monkeypatch.setattr(diagnostics, "list_models", lambda _: ["openai/gpt-oss-20b"])
-    monkeypatch.setattr(diagnostics, "complete_text", lambda *args, **kwargs: "OK")
+    complete = Mock(return_value="OK")
+    monkeypatch.setattr(diagnostics, "complete_text", complete)
+    catalogue = diagnostics.run("groq", settings, show_models=True, catalogue_only=True)
+    assert len(catalogue) == 1 and catalogue[0].authentication == "passed"
+    complete.assert_not_called()
     outcomes = diagnostics.run("groq", settings, show_models=True)
     assert len(outcomes) == 2 and all(item.connection == "passed" for item in outcomes)
     assert "openai/gpt-oss-20b" in outcomes[0].availability

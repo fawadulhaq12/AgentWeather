@@ -31,9 +31,10 @@ def load(cloud):
 def render():
     st.title("AgentWeather")
     st.caption("Islamabad, Pakistan · Asia/Karachi · 24-hour forecast")
+    cloud = os.getenv("AGENTWEATHER_DASHBOARD_CLOUD", "").lower() == "true"
     try:
         with st.spinner("Reading forecasts and system records"):
-            data = load(os.getenv("AGENTWEATHER_DASHBOARD_CLOUD", "").lower() == "true")
+            data = load(cloud)
     except Exception:
         status("The data store could not be read. Try again later or check the service configuration.", "error")
         st.stop()
@@ -61,6 +62,7 @@ def render():
             metric_cards(latest)
             st.caption("Cards show hour one. Current independent observations are unavailable in this view.")
         with st.expander("Provider freshness"):
+            st.caption("Data source · Hopsworks Feature Store" if cloud else "Data source · Local Parquet")
             if data["sources"]:
                 data_table(data["sources"], key="provider-freshness")
                 st.caption("Capture times describe the provider feeds. This issue's models use calendar features.")
